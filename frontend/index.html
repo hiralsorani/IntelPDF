@@ -1,0 +1,1494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chat-with-PDF · AI Document Intelligence</title>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=DM+Mono:wght@400;500&family=Clash+Display:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<style>
+
+:root{
+  --bg0:#060810;--bg1:#0a0c16;--bg2:#0f1120;--bg3:#141728;--bg4:#1a1e30;--bg5:#202438;
+  --b1:#181d30;--b2:#202640;--b3:#2a3155;--b4:#364070;
+  --ink:#5b6af0;--ink2:#7b89f5;--ink3:#aab3fa;--ink4:#d0d5fd;
+  --glow:rgba(91,106,240,.14);--glow2:rgba(91,106,240,.06);
+  --teal:#0dcfcf;--mint:#06d6a0;--amber:#ffb347;--rose:#ff5874;--violet:#b46ef0;
+  --t1:#dde3f8;--t2:#8892bb;--t3:#4a5278;--t4:#272e4a;
+}
+[data-theme="light"]{
+  --bg0:#ffffff;--bg1:#f8f9fc;--bg2:#ffffff;--bg3:#f1f3f9;--bg4:#e4e7eb;--bg5:#dce0e6;
+  --b1:#e2e8f0;--b2:#cbd5e0;--b3:#a0aec0;--b4:#718096;
+  --ink:#4f46e5;--ink2:#4338ca;--ink3:#3730a3;--ink4:#c7d2fe;
+  --glow:rgba(79,70,229,.1);--glow2:rgba(79,70,229,.05);
+  --t1:#1a202c;--t2:#4a5568;--t3:#718096;--t4:#a0aec0;
+}
+::-webkit-scrollbar{width:3px;height:3px}
+::-webkit-scrollbar-thumb{background:var(--b3);border-radius:2px}
+html,body{height:100%;overflow:hidden;background:var(--bg0);color:var(--t1);
+  font-family:'DM Sans',sans-serif;font-size:13.5px;line-height:1.55} 
+
+/* grid layout */
+#app{height:100vh;display:grid;grid-template-rows:52px 1fr;grid-template-columns:268px 1fr}
+
+/* ── TOPBAR ─────────────────────────────────────────── */
+.topbar{
+  grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;
+  padding:0 20px;background:var(--bg1);border-bottom:1px solid var(--b1);
+  z-index:200;position:relative;
+}
+.topbar::after{
+  content:'';position:absolute;bottom:-1px;left:0;right:0;height:1px;
+  background:linear-gradient(90deg,transparent 5%,var(--ink) 35%,var(--teal) 65%,transparent 95%);
+  opacity:.35;
+}
+.brand{display:flex;align-items:center;gap:10px}
+.brand-logo{
+  width:34px;height:34px;border-radius:9px;
+  background:linear-gradient(135deg,var(--ink),var(--teal));
+  display:flex;align-items:center;justify-content:center;
+  font-family:'Clash Display',sans-serif;font-weight:700;font-size:16px;color:#fff;
+  box-shadow:0 0 22px rgba(91,106,240,.45),inset 0 1px 0 rgba(255,255,255,.1);
+}
+.brand-name{font-family:'Clash Display',sans-serif;font-weight:600;font-size:15px;letter-spacing:-.3px}
+.brand-name span{color:var(--ink3)}
+.brand-ver{
+  font-size:9px;font-weight:600;letter-spacing:.9px;text-transform:uppercase;
+  padding:2px 7px;border-radius:9px;
+  background:rgba(13,207,207,.1);border:1px solid rgba(13,207,207,.22);color:var(--teal);
+}
+
+.top-mid{display:flex;align-items:center;gap:6px}
+.seg{display:flex;background:var(--bg3);border:1px solid var(--b1);border-radius:20px;padding:2px}
+.seg-btn{
+  padding:4px 13px;border-radius:16px;font-size:11px;font-weight:600;
+  border:none;background:none;cursor:pointer;color:var(--t3);
+  font-family:'DM Sans',sans-serif;transition:all .18s;white-space:nowrap;
+}
+.seg-btn:hover{color:var(--t2)}
+.seg-btn.on{background:var(--glow);color:var(--ink3);box-shadow:inset 0 0 0 1px rgba(91,106,240,.28)}
+
+.top-right{display:flex;align-items:center;gap:8px}
+.model-pill{
+  display:flex;align-items:center;gap:6px;padding:5px 13px;
+  border-radius:20px;font-size:11px;font-weight:600;cursor:pointer;transition:all .18s;
+}
+.mpill-groq{background:rgba(91,106,240,.1);border:1px solid rgba(91,106,240,.25);color:var(--ink3)}
+.mpill-ollama{background:rgba(255,179,71,.1);border:1px solid rgba(255,179,71,.25);color:var(--amber)}
+.model-pill:hover{filter:brightness(1.2)}
+.pill-dot{width:5px;height:5px;border-radius:50%;flex-shrink:0;animation:pdot 2.2s infinite}
+.mpill-groq .pill-dot{background:var(--ink3);box-shadow:0 0 7px var(--ink)}
+.mpill-ollama .pill-dot{background:var(--amber);box-shadow:0 0 7px var(--amber)}
+@keyframes pdot{0%,100%{opacity:1}50%{opacity:.3}}
+.ico-btn{
+  width:30px;height:30px;border-radius:8px;border:1px solid var(--b1);
+  background:var(--bg3);display:flex;align-items:center;justify-content:center;
+  cursor:pointer;font-size:13px;color:var(--t3);transition:all .18s;
+}
+.ico-btn:hover{border-color:var(--b2);color:var(--t2)}
+.ico-btn.on{background:var(--glow);border-color:rgba(91,106,240,.3);color:var(--ink3)}
+
+/* Theme Toggle Switch */
+.theme-toggle{
+  width:44px;height:24px;border-radius:12px;
+  background:var(--b2);border:1px solid var(--b3);
+  position:relative;cursor:pointer;transition:all .2s;
+}
+.t-knob{
+  width:18px;height:18px;border-radius:50%;
+  background:var(--t3);position:absolute;top:2px;left:3px;
+  transition:all .25s cubic-bezier(.4,0,.2,1);box-shadow:0 1px 3px rgba(0,0,0,.25);
+}
+[data-theme="light"] .theme-toggle{background:var(--ink4);border-color:var(--ink3)}
+[data-theme="light"] .t-knob{left:21px;background:var(--ink)}
+
+/* ── SIDEBAR ───────────────────────────────────────── */
+.sidebar{
+  background:var(--bg1);border-right:1px solid var(--b1);
+  display:flex;flex-direction:column;overflow:hidden;
+}
+
+/* Upload zone */
+.upload-zone{
+  margin:10px;border:1.5px dashed var(--b2);border-radius:12px;
+  padding:14px 12px;text-align:center;cursor:pointer;
+  transition:all .22s;background:var(--bg2);position:relative;overflow:hidden;
+}
+.upload-zone::before{
+  content:'';position:absolute;inset:0;
+  background:radial-gradient(ellipse at 50% 0%, rgba(91,106,240,.07) 0%, transparent 70%);
+  opacity:0;transition:.22s;
+}
+.upload-zone:hover::before,.upload-zone.drag::before{opacity:1}
+.upload-zone:hover,.upload-zone.drag{border-color:var(--ink);box-shadow:0 0 22px var(--glow)}
+.uz-icon{font-size:26px;display:block;margin-bottom:5px;line-height:1}
+.uz-title{font-size:12px;font-weight:600;margin-bottom:2px}
+.uz-sub{font-size:10px;color:var(--t3)}
+#fileInput{display:none}
+
+/* Section heading */
+.sb-hd{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:7px 13px;border-top:1px solid var(--b1);
+  font-size:9px;font-weight:700;letter-spacing:1.1px;text-transform:uppercase;color:var(--t3);
+}
+.sb-cnt{font-size:9px;font-weight:700;color:var(--ink3)}
+.sb-btn{
+  background:none;border:none;font-size:9px;font-weight:600;
+  color:var(--t4);cursor:pointer;font-family:inherit;
+  padding:2px 7px;border-radius:4px;transition:all .15s;
+}
+.sb-btn:hover{background:rgba(255,88,116,.1);color:var(--rose)}
+
+/* PDF list */
+.pdf-list{overflow-y:auto;max-height:185px;padding:3px 8px}
+.empty-list{font-size:11px;color:var(--t4);text-align:center;padding:11px;font-style:italic}
+.pdf-row{
+  display:flex;align-items:center;gap:8px;padding:7px 9px;
+  border-radius:9px;cursor:pointer;margin-bottom:2px;
+  border:1px solid transparent;transition:all .15s;
+}
+.pdf-row:hover{background:var(--bg3)}
+.pdf-row.active{background:var(--glow2);border-color:rgba(91,106,240,.22)}
+.pdf-thumb{
+  width:28px;height:34px;border-radius:5px;flex-shrink:0;
+  background:var(--bg4);border:1px solid var(--b2);
+  display:flex;align-items:center;justify-content:center;
+  font-size:7px;font-weight:800;color:var(--ink3);letter-spacing:.2px;
+}
+.pdf-info{flex:1;min-width:0}
+.pdf-name{font-size:11px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pdf-meta{font-size:9px;color:var(--t3);margin-top:1px}
+.del-btn{
+  background:none;border:none;font-size:11px;color:var(--t4);
+  cursor:pointer;padding:2px 4px;border-radius:3px;
+  opacity:0;transition:all .15s;
+}
+.pdf-row:hover .del-btn,.chat-row:hover .del-btn{opacity:1}
+.del-btn:hover{background:rgba(255,88,116,.12);color:var(--rose)}
+
+.edit-btn{
+  background:none;border:none;font-size:11px;color:var(--t4);
+  cursor:pointer;padding:2px 4px;border-radius:3px;
+  opacity:0;transition:all .15s;margin-right:2px;
+}
+.chat-row:hover .edit-btn{opacity:1}
+.edit-btn:hover{background:rgba(91,106,240,.12);color:var(--ink3)}
+
+/* New chat */
+.new-chat-btn{
+  display:flex;align-items:center;justify-content:center;gap:6px;
+  margin:6px 8px;padding:8px;
+  background:var(--glow2);border:1px solid rgba(91,106,240,.18);
+  border-radius:9px;color:var(--ink3);font-size:11px;font-weight:600;
+  cursor:pointer;transition:all .18s;font-family:inherit;width:calc(100% - 16px);
+}
+.new-chat-btn:hover{background:var(--glow);border-color:rgba(91,106,240,.4)}
+
+/* History badge */
+.hist-saved{
+  display:flex;align-items:center;gap:6px;
+  margin:0 8px 5px;padding:5px 9px;
+  background:rgba(6,214,160,.06);border:1px solid rgba(6,214,160,.18);
+  border-radius:7px;font-size:9px;font-weight:600;color:var(--mint);
+}
+.hist-dot{width:5px;height:5px;border-radius:50%;background:var(--mint);box-shadow:0 0 6px var(--mint)}
+
+/* Chat list */
+.chat-list{flex:1;overflow-y:auto;padding:3px 8px}
+.chat-row{
+  display:flex;align-items:center;gap:7px;padding:7px 9px;
+  border-radius:8px;cursor:pointer;margin-bottom:1px;
+  border-left:2px solid transparent;transition:all .15s;
+}
+.chat-row:hover{background:var(--bg3)}
+.chat-row.active{background:var(--glow2);border-left-color:var(--ink)}
+.ci-body{flex:1;min-width:0}
+.ci-name{font-size:11px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ci-meta{font-size:9px;color:var(--t3);margin-top:2px;display:flex;align-items:center;gap:5px}
+.ci-tag{
+  font-size:8px;padding:1px 5px;border-radius:8px;
+  background:var(--bg4);border:1px solid var(--b1);color:var(--t3);
+}
+
+/* ── MAIN ──────────────────────────────────────────── */
+.main{display:flex;flex-direction:column;overflow:hidden;background:var(--bg0)}
+
+/* Content header */
+.c-head{
+  padding:10px 20px;background:var(--bg1);border-bottom:1px solid var(--b1);
+  display:flex;align-items:center;justify-content:space-between;flex-shrink:0;
+}
+.c-head-left{flex:1;min-width:0}
+.c-title{
+  font-family:'Clash Display',sans-serif;font-size:13px;font-weight:600;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:500px;
+}
+.c-sub{font-size:10px;color:var(--t3);margin-top:2px}
+.tabs{display:flex;gap:2px;background:var(--bg3);border:1px solid var(--b1);border-radius:8px;padding:2px}
+.tab-btn{
+  padding:4px 12px;border-radius:6px;font-size:11px;font-weight:500;
+  cursor:pointer;color:var(--t3);border:none;background:none;
+  font-family:inherit;transition:all .15s;
+}
+.tab-btn:hover{color:var(--t2);background:var(--bg4)}
+.tab-btn.on{color:var(--ink3);background:var(--glow)}
+
+/* ── MESSAGES ──────────────────────────────────────── */
+.msgs{flex:1;overflow-y:auto;padding:22px 20px;display:flex;flex-direction:column;gap:18px}
+
+/* Empty state */
+.es-wrap{flex:1;display:flex;align-items:center;justify-content:center;padding:40px}
+.es{text-align:center;max-width:420px}
+.es-glyph{font-size:54px;opacity:.12;display:block;margin-bottom:14px;line-height:1}
+.es-title{font-family:'Clash Display',sans-serif;font-size:22px;font-weight:700;
+  color:var(--t2);letter-spacing:-.5px;margin-bottom:8px}
+.es-sub{font-size:12px;color:var(--t3);line-height:1.85;margin-bottom:20px}
+.es-tags{display:flex;flex-wrap:wrap;justify-content:center;gap:7px}
+.es-tag{
+  padding:4px 13px;border-radius:14px;font-size:10px;font-weight:600;border:1px solid;
+}
+.et1{background:rgba(91,106,240,.08);border-color:rgba(91,106,240,.22);color:var(--ink3)}
+.et2{background:rgba(13,207,207,.08);border-color:rgba(13,207,207,.22);color:var(--teal)}
+.et3{background:rgba(6,214,160,.08);border-color:rgba(6,214,160,.22);color:var(--mint)}
+.et4{background:rgba(255,179,71,.08);border-color:rgba(255,179,71,.22);color:var(--amber)}
+.et5{background:rgba(180,110,240,.08);border-color:rgba(180,110,240,.22);color:var(--violet)}
+
+/* Message rows */
+.msg{display:flex;gap:10px;animation:mIn .2s ease;max-width:100%}
+@keyframes mIn{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+.msg.user{flex-direction:row-reverse}
+.av{
+  width:30px;height:30px;border-radius:8px;flex-shrink:0;margin-top:2px;
+  display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;
+}
+.av-groq{background:linear-gradient(135deg,#2d35a8,var(--ink));color:#fff;box-shadow:0 2px 14px rgba(91,106,240,.4)}
+.av-ollama{background:linear-gradient(135deg,#7a3900,var(--amber));color:#fff;box-shadow:0 2px 14px rgba(255,179,71,.35)}
+.av-user{background:var(--bg4);border:1px solid var(--b2);color:var(--t2)}
+.msg-body{max-width:83%;min-width:0}
+.msg.user .msg-body{display:flex;flex-direction:column;align-items:flex-end}
+
+.bub{
+  padding:10px 14px;border-radius:12px;font-size:13px;
+  line-height:1.78;border:1px solid var(--b1);word-break:break-word;
+}
+.bub.ai{background:var(--bg2);border-top-left-radius:3px}
+.bub.user{background:rgba(91,106,240,.1);border-color:rgba(91,106,240,.26);border-top-right-radius:3px}
+.bub strong,.bub b{color:var(--t1);font-weight:600}
+.bub code{
+  font-family:'DM Mono',monospace;font-size:11px;
+  background:var(--bg4);padding:1px 6px;border-radius:4px;color:var(--ink3);
+}
+.bub ul,.bub ol{padding-left:18px;margin:5px 0}
+.bub li{margin:3px 0}
+
+/* Source badges */
+.src-inline{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px;padding-top:8px;border-top:1px solid var(--b1)}
+.sbadge{display:flex;align-items:center;gap:3px;padding:2px 8px;border-radius:10px;font-size:9px;font-weight:600}
+.sb-p{background:rgba(91,106,240,.1);border:1px solid rgba(91,106,240,.22);color:var(--ink3)}
+.sb-w{background:rgba(13,207,207,.1);border:1px solid rgba(13,207,207,.22);color:var(--teal)}
+
+/* TTS button */
+.tts-btn{
+  display:inline-flex;align-items:center;gap:5px;
+  margin-top:8px;padding:5px 13px;
+  background:var(--bg3);border:1px solid var(--b2);border-radius:20px;
+  font-size:10px;font-weight:600;color:var(--t2);cursor:pointer;
+  transition:all .2s;font-family:inherit;
+  box-shadow:0 1px 6px rgba(0,0,0,.25);
+}
+.tts-btn:hover{border-color:var(--ink);color:var(--ink3);background:var(--glow);transform:translateY(-1px)}
+.tts-btn.speaking{
+  background:var(--glow);border-color:var(--ink);color:var(--ink3);
+  animation:ttsGlo 1.6s ease infinite;
+}
+@keyframes ttsGlo{0%,100%{box-shadow:0 0 8px rgba(91,106,240,.2)}50%{box-shadow:0 0 20px rgba(91,106,240,.5)}}
+.tts-bars{display:none;align-items:flex-end;gap:2px;height:10px}
+.tts-btn.speaking .tts-bars{display:flex}
+.tts-btn.speaking .tts-ico{display:none}
+.tts-bar{width:2px;border-radius:1px;background:var(--ink3)}
+.tts-bar:nth-child(1){height:4px;animation:tbar .7s ease infinite 0s}
+.tts-bar:nth-child(2){height:9px;animation:tbar .7s ease infinite .12s}
+.tts-bar:nth-child(3){height:6px;animation:tbar .7s ease infinite .24s}
+@keyframes tbar{0%,100%{transform:scaleY(.35)}50%{transform:scaleY(1)}}
+
+/* Source cards */
+.src-cards{display:flex;flex-direction:column;gap:4px;margin-top:8px}
+.src-card{
+  display:flex;align-items:flex-start;gap:7px;
+  padding:7px 10px;background:var(--bg1);
+  border:1px solid var(--b1);border-radius:8px;transition:border-color .15s;
+}
+.src-card:hover{border-color:var(--b2)}
+.src-num{
+  width:17px;height:17px;border-radius:50%;flex-shrink:0;margin-top:1px;
+  display:flex;align-items:center;justify-content:center;font-size:8px;font-weight:700;
+}
+.sn-p{background:rgba(91,106,240,.15);color:var(--ink3)}
+.sn-w{background:rgba(13,207,207,.15);color:var(--teal)}
+.src-info{flex:1;min-width:0}
+.src-title{font-size:10px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.src-snip{font-size:10px;color:var(--t2);line-height:1.5;font-style:italic;margin-top:1px}
+.src-meta{font-size:9px;color:var(--t3);margin-top:2px}
+
+/* Footer */
+.msg-foot{font-size:9px;color:var(--t4);margin-top:4px;padding:0 3px;display:flex;align-items:center;gap:5px}
+.mf-tag{font-size:8px;padding:1px 5px;background:var(--bg3);border:1px solid var(--b1);border-radius:5px;color:var(--t3)}
+
+/* Typing dots */
+.typing{display:flex;gap:4px;padding:9px 12px;align-items:center}
+.ty-d{width:6px;height:6px;border-radius:50%;background:var(--ink);animation:typ .85s ease infinite}
+.ty-d:nth-child(2){animation-delay:.14s}.ty-d:nth-child(3){animation-delay:.28s}
+@keyframes typ{0%,80%,100%{transform:scale(.65);opacity:.3}40%{transform:scale(1.2);opacity:1}}
+
+/* RAG progress */
+.rag-box{padding:10px 13px;background:rgba(91,106,240,.05);border:1px solid rgba(91,106,240,.14);border-radius:10px}
+.rag-bar{
+  height:2px;border-radius:1px;margin-bottom:8px;
+  background:linear-gradient(90deg,transparent,var(--ink),var(--teal),transparent);
+  background-size:300%;animation:rbar 1.1s linear infinite;
+}
+@keyframes rbar{from{background-position:100%}to{background-position:-100%}}
+.rag-title{font-size:10px;font-weight:700;color:var(--ink3);margin-bottom:5px}
+.rag-step{display:flex;align-items:center;gap:6px;font-size:10px;color:var(--t4);padding:2px 0;transition:color .2s}
+.rag-step .rs{width:4px;height:4px;border-radius:50%;background:var(--b3);flex-shrink:0;transition:all .2s}
+.rag-step.done{color:var(--teal)}.rag-step.done .rs{background:var(--teal)}
+.rag-step.cur{color:var(--ink3)}.rag-step.cur .rs{background:var(--ink);animation:pdot .8s infinite}
+.rag-hint{margin-top:6px;padding:4px 8px;background:var(--bg4);border-radius:5px;
+  font-size:9px;font-family:'DM Mono',monospace;color:var(--ink3)}
+
+/* ── INPUT ──────────────────────────────────────────── */
+.inp-area{padding:12px 18px;border-top:1px solid var(--b1);background:var(--bg1);flex-shrink:0}
+.voice-hint{text-align:center;font-size:10px;color:var(--rose);font-weight:600;
+  margin-bottom:4px;display:none;animation:pdot 1s infinite}
+.voice-hint.on{display:block}
+.voice-wave{display:none;align-items:center;justify-content:center;gap:2px;height:22px;margin-bottom:5px}
+.voice-wave.on{display:flex}
+.vw-b{width:3px;border-radius:2px;background:var(--ink)}
+.vw-b:nth-child(1){height:6px; animation:wav .9s ease infinite 0s}
+.vw-b:nth-child(2){height:14px;animation:wav .9s ease infinite .1s}
+.vw-b:nth-child(3){height:20px;animation:wav .9s ease infinite .2s}
+.vw-b:nth-child(4){height:14px;animation:wav .9s ease infinite .3s}
+.vw-b:nth-child(5){height:6px; animation:wav .9s ease infinite .4s}
+.vw-b:nth-child(6){height:18px;animation:wav .9s ease infinite .15s}
+@keyframes wav{0%,100%{transform:scaleY(.35)}50%{transform:scaleY(1)}}
+
+.inp-row{
+  display:flex;align-items:flex-end;gap:6px;
+  background:var(--bg2);border:1px solid var(--b2);border-radius:14px;
+  padding:6px 7px;transition:all .2s;
+}
+.inp-row:focus-within{border-color:var(--ink);box-shadow:0 0 0 3px rgba(91,106,240,.1)}
+#chatInp{
+  flex:1;background:none;border:none;outline:none;
+  color:var(--t1);font-size:13px;font-family:'DM Sans',sans-serif;
+  resize:none;line-height:1.55;max-height:120px;padding:4px 5px;
+}
+#chatInp::placeholder{color:var(--t4)}
+.mic-btn{
+  width:36px;height:36px;border-radius:9px;flex-shrink:0;
+  background:var(--bg3);border:1px solid var(--b2);
+  display:flex;align-items:center;justify-content:center;
+  cursor:pointer;font-size:15px;color:var(--t3);transition:all .2s;position:relative;
+}
+.mic-btn:hover{border-color:var(--ink);color:var(--ink3);background:var(--glow);transform:scale(1.05)}
+.mic-btn.on{
+  background:rgba(255,88,116,.12);border-color:var(--rose);color:var(--rose);
+  animation:micP 1s infinite;
+}
+.mic-btn.on::after{
+  content:'REC';position:absolute;top:-6px;right:-6px;
+  font-size:6px;font-weight:800;background:var(--rose);color:#fff;
+  padding:1px 3px;border-radius:3px;letter-spacing:.5px;
+}
+@keyframes micP{0%,100%{box-shadow:0 0 0 0 rgba(255,88,116,.45)}50%{box-shadow:0 0 0 9px rgba(255,88,116,0)}}
+.send-btn{
+  width:34px;height:34px;border-radius:8px;background:var(--ink);
+  border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;
+  color:#fff;font-size:13px;transition:all .15s;flex-shrink:0;
+}
+.send-btn:hover{background:var(--ink2);transform:scale(1.05)}
+.send-btn:disabled{background:var(--b2);cursor:not-allowed;transform:none}
+
+.chips{display:flex;gap:5px;margin-top:7px;flex-wrap:wrap}
+.chip{
+  padding:3px 10px;background:var(--bg3);border:1px solid var(--b1);
+  border-radius:13px;font-size:10px;color:var(--t3);cursor:pointer;transition:all .15s;
+}
+.chip:hover{border-color:var(--ink);color:var(--ink3);background:var(--glow)}
+
+/* ── ANALYTICS ─────────────────────────────────────── */
+.analytics{flex:1;overflow-y:auto;padding:20px;display:flex;flex-direction:column;gap:15px}
+.a-card{background:var(--bg2);border:1px solid var(--b1);border-radius:12px;padding:15px}
+.a-hd{
+  font-family:'Clash Display',sans-serif;
+  font-size:10px;font-weight:600;letter-spacing:.8px;text-transform:uppercase;
+  color:var(--t2);margin-bottom:12px;
+  display:flex;align-items:center;gap:6px;
+}
+.a-hd::before{content:'';width:2px;height:11px;background:linear-gradient(var(--ink),var(--teal));border-radius:1px;display:block}
+.stats-g{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.stat{background:var(--bg3);border:1px solid var(--b1);border-radius:8px;padding:11px}
+.stat-l{font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--t3);margin-bottom:4px}
+.stat-v{font-size:20px;font-weight:700;font-family:'DM Mono',monospace;color:var(--t1)}
+.stat-s{font-size:9px;color:var(--t4);margin-top:2px}
+.kw-cloud{display:flex;flex-wrap:wrap;gap:5px}
+.kw{padding:3px 9px;background:var(--glow2);border:1px solid rgba(91,106,240,.2);border-radius:12px;font-size:10px;color:var(--ink3)}
+.bar-row{display:flex;align-items:center;gap:8px;margin-bottom:5px}
+.bar-lbl{font-size:10px;color:var(--t2);width:90px;flex-shrink:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar-track{flex:1;height:5px;background:var(--b1);border-radius:3px;overflow:hidden}
+.bar-fill{height:100%;border-radius:3px;background:linear-gradient(90deg,var(--ink),var(--teal));transition:width .8s ease}
+.bar-num{font-size:9px;color:var(--t3);width:36px;text-align:right;font-family:'DM Mono',monospace}
+.cfg{background:var(--bg3);border:1px solid var(--b1);border-radius:8px;padding:12px;
+  font-family:'DM Mono',monospace;font-size:10px;line-height:2.1}
+.ck{color:var(--t3)}.cv{color:var(--teal)}.cn{color:var(--amber)}.cr{color:var(--ink3)}
+
+/* ── MODEL MODAL ───────────────────────────────────── */
+.modal-bg{
+  position:fixed;inset:0;background:rgba(0,0,0,.72);
+  backdrop-filter:blur(6px);z-index:9000;
+  display:none;align-items:center;justify-content:center;
+}
+.modal-bg.show{display:flex;animation:mfIn .2s ease}
+@keyframes mfIn{from{opacity:0}to{opacity:1}}
+.modal{
+  background:var(--bg2);border:1px solid var(--b2);border-radius:20px;
+  padding:26px;max-width:490px;width:93%;
+  box-shadow:0 28px 65px rgba(0,0,0,.65);
+  animation:mUp .22s ease;
+}
+@keyframes mUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+.m-title{font-family:'Clash Display',sans-serif;font-size:19px;font-weight:700;
+  margin-bottom:5px;letter-spacing:-.4px}
+.m-sub{font-size:12px;color:var(--t3);margin-bottom:20px;line-height:1.7}
+.m-opts{display:flex;flex-direction:column;gap:9px}
+.m-opt{
+  display:flex;align-items:center;gap:12px;padding:14px 16px;
+  border-radius:12px;border:1.5px solid var(--b2);cursor:pointer;
+  transition:all .2s;background:var(--bg3);
+}
+.m-opt:hover{border-color:var(--ink);background:var(--bg4);transform:translateY(-1px)}
+.m-opt.sel{border-color:var(--ink);background:var(--glow2);box-shadow:0 0 0 3px rgba(91,106,240,.12)}
+.mo-icon{
+  width:44px;height:44px;border-radius:11px;flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;font-size:20px;
+}
+.mo-icon.g{background:rgba(91,106,240,.12);border:1px solid rgba(91,106,240,.25)}
+.mo-icon.o{background:rgba(255,179,71,.12);border:1px solid rgba(255,179,71,.25)}
+.mo-body{flex:1}
+.mo-name{font-size:13px;font-weight:700;margin-bottom:3px}
+.mo-name.g{color:var(--ink3)}.mo-name.o{color:var(--amber)}
+.mo-desc{font-size:11px;color:var(--t2);line-height:1.5}
+.mo-badges{display:flex;gap:4px;flex-wrap:wrap;margin-top:5px}
+.mo-badge{font-size:9px;padding:2px 7px;border-radius:8px;font-weight:600}
+.mb-b{background:rgba(91,106,240,.1);color:var(--ink3);border:1px solid rgba(91,106,240,.2)}
+.mb-g{background:rgba(6,214,160,.1);color:var(--mint);border:1px solid rgba(6,214,160,.2)}
+.mb-a{background:rgba(255,179,71,.1);color:var(--amber);border:1px solid rgba(255,179,71,.2)}
+.mb-r{background:rgba(255,88,116,.1);color:var(--rose);border:1px solid rgba(255,88,116,.2)}
+.mo-check{
+  width:20px;height:20px;border-radius:50%;border:2px solid var(--b2);flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;font-size:10px;transition:all .2s;
+}
+.m-opt.sel .mo-check{background:var(--ink);border-color:var(--ink);color:#fff}
+.cfg-note{
+  margin-top:10px;padding:10px 13px;border-radius:9px;font-size:10px;
+  line-height:1.9;color:var(--t2);
+}
+.cfg-note.gn{background:rgba(91,106,240,.06);border:1px solid rgba(91,106,240,.18)}
+.cfg-note.on{background:rgba(255,179,71,.06);border:1px solid rgba(255,179,71,.18)}
+.cfg-note code{font-family:'DM Mono',monospace;color:var(--teal);background:var(--bg4);padding:1px 5px;border-radius:3px}
+.cfg-inp{
+  width:100%;background:var(--bg3);border:1px solid var(--b2);border-radius:7px;
+  padding:5px 9px;font-size:11px;color:var(--t1);font-family:'DM Mono',monospace;
+  outline:none;margin-top:6px;transition:border-color .15s;
+}
+.cfg-inp:focus{border-color:var(--ink)}
+.cfg-row{display:flex;gap:5px;align-items:center;margin-top:6px}
+.cfg-lbl{font-size:9px;color:var(--t3);flex-shrink:0;font-weight:700;text-transform:uppercase;letter-spacing:.5px}
+.m-cta{
+  margin-top:18px;width:100%;padding:13px;border-radius:11px;
+  background:var(--ink);border:none;color:#fff;
+  font-size:13px;font-weight:700;cursor:pointer;font-family:'Clash Display',sans-serif;
+  transition:all .15s;letter-spacing:.2px;
+}
+.m-cta:hover{background:var(--ink2);transform:translateY(-1px);box-shadow:0 6px 22px rgba(91,106,240,.38)}
+
+/* Toast */
+.toast{
+  position:fixed;bottom:18px;right:18px;z-index:9999;
+  padding:8px 15px;background:var(--bg4);border:1px solid var(--b2);
+  border-radius:9px;box-shadow:0 8px 26px rgba(0,0,0,.55);
+  font-size:11px;color:var(--t1);display:flex;align-items:center;gap:7px;
+  animation:tIn .2s ease;max-width:320px;
+}
+@keyframes tIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+.spin{
+  width:10px;height:10px;border-radius:50%;
+  border:1.5px solid rgba(91,106,240,.2);border-top-color:var(--ink);
+  animation:spinR .45s linear infinite;display:inline-block;
+}
+@keyframes spinR{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<div id="app">
+
+<!-- TOPBAR -->
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-logo">C</div>
+    <div class="brand-name">Intel<span>PDF</span></div>
+    <span class="brand-ver">v2.0</span>
+  </div>
+  <div class="top-mid">
+    <div class="seg">
+      <button class="seg-btn on" id="m-all" onclick="setMode('all')">🌐 Web + PDF</button>
+      <button class="seg-btn"   id="m-pdf" onclick="setMode('pdf')">📄 PDF Only</button>
+      <button class="seg-btn"   id="m-web" onclick="setMode('web')">🔍 Web Only</button>
+    </div>
+  </div>
+  <div class="top-right">
+    <div class="model-pill mpill-groq" id="modelPill" onclick="openModal(null)" title="Switch model">
+      <div class="pill-dot"></div>
+      <span id="modelLabel">⚡ LLaMA 3.3 70B</span>
+    </div>
+    <div class="theme-toggle" id="themeBtn" onclick="toggleTheme()" title="Toggle Theme"><div class="t-knob"></div></div>
+    <div class="ico-btn on" id="ttsBtn" onclick="toggleTTS()" title="Text-to-Speech">🔊</div>
+  </div>
+</header>
+
+<!-- SIDEBAR -->
+<aside class="sidebar">
+  <!-- Upload -->
+  <div class="upload-zone" id="uz"
+    onclick="document.getElementById('fileInput').click()"
+    ondragover="e=>{e.preventDefault();uz.classList.add('drag')}"
+    ondragleave="uz.classList.remove('drag')"
+    ondrop="e=>{e.preventDefault();uz.classList.remove('drag');handleFiles(e.dataTransfer.files)}">
+    <span class="uz-icon">📄</span>
+    <div class="uz-title">Upload PDF</div>
+    <div class="uz-sub">Drag & drop · Multiple files</div>
+    <input type="file" id="fileInput" accept=".pdf" multiple onchange="handleFiles(this.files)">
+  </div>
+
+  <div class="sb-hd">
+    <span>Documents <span class="sb-cnt" id="pdfCnt"></span></span>
+    <button class="sb-btn" onclick="clearPDFs()">Clear</button>
+  </div>
+  <div class="pdf-list" id="pdfList"><div class="empty-list">No PDFs uploaded yet</div></div>
+
+  <!-- History indicator -->
+  <div class="hist-saved" id="histSaved" style="display:none">
+    <div class="hist-dot"></div>
+    <span>Chat history auto-saved</span>
+  </div>
+
+  <div class="sb-hd">
+    <span>Conversations <span class="sb-cnt" id="chatCnt"></span></span>
+    <button class="sb-btn" onclick="clearAllChats()">Clear all</button>
+  </div>
+  <button class="new-chat-btn" onclick="newChat()">＋ New Conversation</button>
+  <div class="chat-list" id="chatList"><div class="empty-list">No conversations yet</div></div>
+</aside>
+
+<!-- MAIN CONTENT -->
+<main class="main">
+  <div class="c-head">
+    <div class="c-head-left">
+      <div class="c-title" id="cTitle">Chat-with-PDF — AI Document Intelligence</div>
+      <div class="c-sub"   id="cSub">Upload a PDF · Choose model · Ask anything · History auto-saved</div>
+    </div>
+    <div class="tabs">
+      <button class="tab-btn on" id="tab-chat"      onclick="showTab('chat')">💬 Chat</button>
+      <button class="tab-btn"   id="tab-analytics"  onclick="showTab('analytics')">📊 Analytics</button>
+    </div>
+  </div>
+
+  <!-- Chat panel -->
+  <div id="panel-chat" style="display:flex;flex:1;flex-direction:column;overflow:hidden">
+    <div class="msgs" id="msgs">
+      <div class="es-wrap" id="emptyState">
+        <div class="es">
+          <span class="es-glyph">🔮</span>
+          <div class="es-title">Chat-with-PDF</div>
+          <div class="es-sub">Upload a PDF and choose your AI model to begin.<br>Conversations are saved automatically and persist between sessions.</div>
+          <div class="es-tags">
+            <span class="es-tag et1">📄 PDF RAG</span>
+            <span class="es-tag et2">🌐 Web Search</span>
+            <span class="es-tag et3">🎤 Voice I/O</span>
+            <span class="es-tag et4">🔊 TTS Output</span>
+            <span class="es-tag et5">💾 Auto-saved</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="inp-area">
+      <div class="voice-hint" id="voiceHint">🎤 Listening… speak your question</div>
+      <div class="voice-wave" id="voiceWave">
+        <div class="vw-b"></div><div class="vw-b"></div><div class="vw-b"></div>
+        <div class="vw-b"></div><div class="vw-b"></div><div class="vw-b"></div>
+      </div>
+      <div class="inp-row">
+        <textarea id="chatInp" placeholder="Ask anything about your PDFs…" rows="1"
+          onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();send()}"
+          oninput="this.style.height='auto';this.style.height=Math.min(this.scrollHeight,120)+'px'"></textarea>
+        <button class="mic-btn" id="micBtn" onclick="toggleVoice()" title="Voice input">🎤</button>
+        <button class="send-btn" id="sendBtn" onclick="send()">➤</button>
+      </div>
+      <div class="chips">
+        <span class="chip" onclick="useChip(this)">📝 Summarize</span>
+        <span class="chip" onclick="useChip(this)">🔑 Key concepts</span>
+        <span class="chip" onclick="useChip(this)">📊 Statistics & data</span>
+        <span class="chip" onclick="useChip(this)">❓ Main findings</span>
+        <span class="chip" onclick="useChip(this)">⚠️ Risks & limitations</span>
+        <span class="chip" onclick="useChip(this)">📚 Generate citations</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Analytics panel -->
+  <div id="panel-analytics" style="display:none;flex:1;overflow:hidden">
+    <div class="analytics" id="analyticsContent">
+      <div class="es-wrap"><div class="es">
+        <span class="es-glyph">📊</span>
+        <div class="es-title">No Documents</div>
+        <div class="es-sub">Upload PDFs to see analytics.</div>
+      </div></div>
+    </div>
+  </div>
+</main>
+
+<!-- MODEL MODAL -->
+<div class="modal-bg" id="modal">
+  <div class="modal">
+    <div class="m-title">🤖 Choose AI Model</div>
+    <div class="m-sub">Select the model powering this conversation. Switch anytime.</div>
+    <div class="m-opts">
+      <!-- Groq -->
+      <div class="m-opt sel" id="opt-groq" onclick="pickModel('groq')">
+        <div class="mo-icon g">⚡</div>
+        <div class="mo-body">
+          <div class="mo-name g">LLaMA 3.3 70B — Groq</div>
+          <code style="font-family:'DM Mono',monospace;font-size:9px;background:var(--bg4);color:var(--teal);padding:2px 7px;border-radius:4px;border:1px solid var(--b2)">llama-3.3-70b-versatile</code>
+          <div class="mo-desc" style="margin-top:4px">Cloud inference — fastest responses, best reasoning for complex documents.</div>
+          <div class="mo-badges">
+            <span class="mo-badge mb-b">⚡ Fastest</span>
+            <span class="mo-badge mb-g">✓ Best Quality</span>
+            <span class="mo-badge mb-g">Free Tier</span>
+            <span class="mo-badge mb-a">Needs Internet</span>
+          </div>
+        </div>
+        <div class="mo-check" id="chk-groq">✓</div>
+      </div>
+      <!-- Ollama -->
+      <div class="m-opt" id="opt-ollama" onclick="pickModel('ollama')">
+        <div class="mo-icon o">🦙</div>
+        <div class="mo-body">
+          <div class="mo-name o">LLaMA 3.2 — Ollama</div>
+          <code style="font-family:'DM Mono',monospace;font-size:9px;background:var(--bg4);color:var(--amber);padding:2px 7px;border-radius:4px;border:1px solid var(--b2)">llama3.2 · localhost:11434</code>
+          <div class="mo-desc" style="margin-top:4px">Runs entirely on your machine — 100% private, no data leaves your device.</div>
+          <div class="mo-badges">
+            <span class="mo-badge mb-g">🔒 Private</span>
+            <span class="mo-badge mb-a">On-Device</span>
+            <span class="mo-badge mb-a">No Internet</span>
+            <span class="mo-badge mb-r">Needs Ollama</span>
+          </div>
+        </div>
+        <div class="mo-check" id="chk-ollama"></div>
+      </div>
+    </div>
+
+    <!-- Groq config -->
+    <!-- <div class="cfg-note gn" id="groqCfg">
+      <strong style="color:var(--ink3)">⚡ Groq API Key</strong> — free at <strong>console.groq.com</strong>
+      <div class="cfg-row">
+        <span class="cfg-lbl">Key</span>
+        <input class="cfg-inp" id="groqKey" type="password"
+          value=""
+          placeholder="gsk_…" oninput="validateKey(this.value)">
+        <button onclick="toggleKeyVis()" style="background:var(--bg4);border:1px solid var(--b2);border-radius:6px;padding:4px 7px;font-size:11px;cursor:pointer;color:var(--t3)">👁</button>
+      </div>
+      <div id="keyHint" style="margin-top:4px;font-size:9px;color:var(--mint)">✓ Default key — replace with yours for higher rate limits.</div>
+    </div> -->
+
+    <!-- Ollama config -->
+    <div class="cfg-note on" id="ollamaCfg" style="display:none">
+      <strong style="color:var(--amber)">🦙 Ollama Setup</strong><br>
+      1. Install from <strong>ollama.com</strong><br>
+      2. Run: <code>ollama serve</code><br>
+      3. Pull: <code>ollama pull llama3.2</code>
+      <div class="cfg-row" style="margin-top:6px">
+        <span class="cfg-lbl">Model</span>
+        <input class="cfg-inp" id="ollamaModel" type="text" value="llama3.2">
+        <span class="cfg-lbl" style="margin-left:6px">URL</span>
+        <input class="cfg-inp" id="ollamaURL"   type="text" value="http://localhost:11434/api/chat">
+      </div>
+    </div>
+
+    <button class="m-cta" id="modalCTA" onclick="confirmModel()">
+      Start Chatting with LLaMA 3.3 70B ⚡
+    </button>
+  </div>
+</div>
+
+<!-- ═══ SCRIPT ════════════════════════════════════════ -->
+<script>
+'use strict';
+
+// ── PDF.js setup ──────────────────────────────────────
+try {
+  const b = new Blob([`importScripts('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js');`],{type:'application/javascript'});
+  pdfjsLib.GlobalWorkerOptions.workerSrc = URL.createObjectURL(b);
+} catch(e) {
+  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+}
+pdfjsLib.verbosity = 0;
+const _cw = console.warn.bind(console);
+console.warn = (...a) => { if(!['fake worker','TT:','PDF.js'].some(x=>String(a[0]).includes(x))) _cw(...a); };
+
+// ── Config ────────────────────────────────────────────
+const CFG = {
+  groq:{
+    endpoint:'https://api.groq.com/openai/v1/chat/completions',
+    key:'',
+    model:'llama-3.3-70b-versatile',
+    proxies:[
+      u=>`https://corsproxy.io/?${encodeURIComponent(u)}`,
+      u=>`https://api.allorigins.win/raw?url=${encodeURIComponent(u)}`,
+      u=>u
+    ]
+  },
+  ollama:{model:'llama3.2',url:'http://localhost:11434/api/chat'}
+};
+let proxyIdx = 0;
+
+// ── localStorage persistence ──────────────────────────
+const LS = {
+  CHATS:'cpdf_chats_v4', ACTIVE:'cpdf_active_v4',
+  MODEL:'cpdf_model_v4', MODE:'cpdf_mode_v4',
+  TTS:'cpdf_tts_v4',    KEY:'cpdf_groqkey_v4',
+  THEME:'cpdf_theme_v4'
+};
+const lsGet = (k,d=null) => { try{ const v=localStorage.getItem(k); return v!==null?JSON.parse(v):d; }catch(e){return d;} };
+const lsSet = (k,v) => { try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} };
+
+function saveChats(){
+  const lite = APP.chats.map(c=>({
+    id:c.id, name:c.name, time:c.time, model:c.model,
+    msgs:c.msgs.map(m=>({role:m.role,text:m.text,sources:m.sources||[],ts:m.ts}))
+  }));
+  lsSet(LS.CHATS, lite);
+  lsSet(LS.ACTIVE, APP.chatId);
+}
+
+// ── App state ─────────────────────────────────────────
+const APP = {
+  pdfs:[],
+  chats: lsGet(LS.CHATS,[]).map(c=>({...c,msgs:c.msgs||[]})),
+  chatId: lsGet(LS.ACTIVE,null),
+  busy:false,
+  mode: lsGet(LS.MODE,'all'),
+  model: lsGet(LS.MODEL,'groq'),
+  theme: lsGet(LS.THEME,'dark'),
+  ttsEnabled: lsGet(LS.TTS,true),
+  ttsVoice:null,
+  recognition:null, listening:false,
+  speaking:false, activeTTSBtn:null,
+  pendingPDF:null, pendingModel:'groq'
+};
+const savedKey = lsGet(LS.KEY,null);
+if(savedKey) CFG.groq.key = savedKey;
+
+// ── Utils ─────────────────────────────────────────────
+const $   = id => document.getElementById(id);
+const esc = s  => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const ts  = () => new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+const fmtSz = b => b<1048576?(b/1024).toFixed(1)+'KB':(b/1048576).toFixed(1)+'MB';
+const sleep = ms => new Promise(r=>setTimeout(r,ms));
+
+function toast(msg,icon='✅'){
+  const el=document.createElement('div');
+  el.className='toast';
+  el.innerHTML=`<span>${icon}</span><span>${esc(msg)}</span>`;
+  document.body.appendChild(el);
+  setTimeout(()=>{el.style.opacity='0';el.style.transition='opacity .3s';},2600);
+  setTimeout(()=>el.remove(),3000);
+}
+function fmtMsg(t){
+  return esc(t)
+    .replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>')
+    .replace(/`([^`]+)`/g,'<code>$1</code>')
+    .replace(/\n\n+/g,'<br><br>').replace(/\n/g,'<br>');
+}
+function getStrategy(bytes){
+  const p=Math.ceil(bytes/5000);
+  if(p<=5)  return{label:'Small', target:200,overlap:30, desc:'150–250 words'};
+  if(p<=50) return{label:'Medium',target:300,overlap:50, desc:'250–350 words'};
+  return         {label:'Large', target:425,overlap:70, desc:'350–500 words'};
+}
+
+// ── TTS ───────────────────────────────────────────────
+function initTTS(){
+  if(!window.speechSynthesis) return;
+  const pick=()=>{
+    const vs=speechSynthesis.getVoices();
+    APP.ttsVoice=vs.find(v=>v.lang==='en-US'&&v.name.includes('Google'))
+      ||vs.find(v=>v.lang==='en-US')||vs.find(v=>v.lang.startsWith('en'))||vs[0]||null;
+  };
+  pick(); speechSynthesis.onvoiceschanged=pick;
+}
+function stopSpeaking(){
+  if(window.speechSynthesis) speechSynthesis.cancel();
+  APP.speaking=false; resetTTSBtn();
+}
+function resetTTSBtn(){
+  if(APP.activeTTSBtn){
+    const b=APP.activeTTSBtn;
+    b.classList.remove('speaking');
+    const ic=b.querySelector('.tts-ico'),lb=b.querySelector('.tts-lbl');
+    if(ic)ic.style.display=''; if(lb)lb.textContent='Listen';
+    APP.activeTTSBtn=null;
+  }
+}
+function speakMsgBtn(btn,text){
+  if(!APP.ttsEnabled){toast('TTS disabled — click 🔊 top bar to enable','🔇');return;}
+  if(!window.speechSynthesis){toast('Browser does not support TTS','⚠️');return;}
+  if(APP.activeTTSBtn===btn&&APP.speaking){stopSpeaking();return;}
+  stopSpeaking();
+  APP.activeTTSBtn=btn; btn.classList.add('speaking');
+  const ic=btn.querySelector('.tts-ico'),lb=btn.querySelector('.tts-lbl');
+  if(ic)ic.style.display='none'; if(lb)lb.textContent='Stop';
+  const clean=text.replace(/\*\*(.+?)\*\*/g,'$1').replace(/`([^`]+)`/g,'$1')
+    .replace(/\[SOURCE.*?\]/g,'').replace(/\n+/g,'. ').slice(0,1500);
+  const u=new SpeechSynthesisUtterance(clean);
+  u.rate=1.0;u.pitch=1.0;u.volume=1.0;
+  if(APP.ttsVoice)u.voice=APP.ttsVoice;
+  APP.speaking=true;
+  u.onend=()=>{APP.speaking=false;resetTTSBtn();};
+  u.onerror=()=>{APP.speaking=false;resetTTSBtn();};
+  speechSynthesis.speak(u);
+}
+function toggleTTS(){
+  APP.ttsEnabled=!APP.ttsEnabled; lsSet(LS.TTS,APP.ttsEnabled);
+  $('ttsBtn').textContent=APP.ttsEnabled?'🔊':'🔇';
+  $('ttsBtn').classList.toggle('on',APP.ttsEnabled);
+  if(!APP.ttsEnabled)stopSpeaking();
+  toast(APP.ttsEnabled?'TTS enabled':'TTS disabled',APP.ttsEnabled?'🔊':'🔇');
+}
+
+// ── Theme ─────────────────────────────────────────────
+function toggleTheme(){
+  APP.theme = APP.theme==='dark'?'light':'dark';
+  document.documentElement.setAttribute('data-theme',APP.theme);
+  lsSet(LS.THEME,APP.theme);
+}
+
+// ── Voice input ───────────────────────────────────────
+function initVoice(){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){
+    $('micBtn').style.opacity='0.4';
+    $('micBtn').onclick=()=>toast('Voice requires Chrome','⚠️');
+  }
+}
+function buildRec(){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR)return null;
+  const r=new SR(); r.continuous=false;r.interimResults=true;r.lang='en-US';
+  r.onstart=()=>{
+    APP.listening=true; $('micBtn').classList.add('on');
+    $('voiceHint').classList.add('on'); $('voiceWave').classList.add('on');
+    $('chatInp').placeholder='Listening…';
+  };
+  r.onresult=e=>{
+    let fin='',int='';
+    for(let i=e.resultIndex;i<e.results.length;i++){
+      if(e.results[i].isFinal)fin+=e.results[i][0].transcript;
+      else int+=e.results[i][0].transcript;
+    }
+    const v=(fin||int).trim();
+    if(v){$('chatInp').value=v;$('chatInp').style.height='auto';$('chatInp').style.height=Math.min($('chatInp').scrollHeight,120)+'px';}
+  };
+  r.onend=()=>{
+    const was=APP.listening; APP.listening=false;
+    $('micBtn').classList.remove('on');$('voiceHint').classList.remove('on');$('voiceWave').classList.remove('on');
+    $('chatInp').placeholder='Ask anything about your PDFs…';
+    if(was&&$('chatInp').value.trim())setTimeout(()=>send(),300);
+  };
+  r.onerror=e=>{
+    APP.listening=false;$('micBtn').classList.remove('on');
+    $('voiceHint').classList.remove('on');$('voiceWave').classList.remove('on');
+    $('chatInp').placeholder='Ask anything about your PDFs…';
+    if(e.error==='not-allowed')toast('Mic blocked — allow in browser settings','🚫');
+    else if(e.error!=='no-speech'&&e.error!=='aborted')toast('Voice error: '+e.error,'⚠️');
+  };
+  return r;
+}
+function toggleVoice(){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){toast('Voice requires Chrome','⚠️');return;}
+  if(APP.listening){
+    APP.listening=false; try{APP.recognition&&APP.recognition.stop();}catch(e){}
+    return;
+  }
+  stopSpeaking();
+  if(APP.recognition){try{APP.recognition.abort();}catch(e){} APP.recognition=null;}
+  setTimeout(()=>{
+    APP.recognition=buildRec(); if(!APP.recognition)return;
+    try{APP.recognition.start();}
+    catch(err){
+      if(err.name==='InvalidStateError'){setTimeout(()=>{APP.recognition=buildRec();try{APP.recognition.start();}catch(e2){}},250);}
+      else toast('Mic error: '+err.message,'⚠️');
+    }
+  },120);
+}
+
+// ── Web search ────────────────────────────────────────
+async function webSearch(query){
+  const results=[];
+  try{
+    const r=await fetch(`https://api.duckduckgo.com/?q=${encodeURIComponent(query)}&format=json&no_html=1&skip_disambig=1`);
+    const d=await r.json();
+    if(d.AbstractText)results.push({title:d.Heading||query,snippet:d.AbstractText.slice(0,300),source:'DuckDuckGo'});
+    if(d.Answer)results.push({title:'Quick Answer',snippet:String(d.Answer).slice(0,200),source:'DuckDuckGo'});
+    (d.RelatedTopics||[]).slice(0,3).forEach(t=>{if(t.Text)results.push({title:t.Text.slice(0,60),snippet:t.Text.slice(0,250),source:'DuckDuckGo'});});
+  }catch(e){}
+  try{
+    const r2=await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(query.split(' ').slice(0,5).join(' '))}`);
+    if(r2.ok){const w=await r2.json();if(w.extract&&w.type!=='disambiguation')results.push({title:w.title,snippet:w.extract.slice(0,400),source:'Wikipedia',url:w.content_urls?.desktop?.page||''});}
+  }catch(e){}
+  return results.slice(0,5);
+}
+
+// ── AI calls ──────────────────────────────────────────
+async function callAI(messages,maxTok=1500){
+  return APP.model==='ollama'?callOllama(messages,maxTok):callGroq(messages,maxTok);
+}
+async function callGroq(messages,maxTok=1500){
+  const cfg=CFG.groq;
+  const body=JSON.stringify({model:cfg.model,max_tokens:maxTok,temperature:0.3,messages});
+  const order=[proxyIdx,...[0,1,2].filter(i=>i!==proxyIdx)];
+  for(const pi of order){
+    const url=cfg.proxies[pi](cfg.endpoint);
+    for(let attempt=0;attempt<2;attempt++){
+      let res; try{
+        res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','Authorization':`Bearer ${cfg.key}`,'x-requested-with':'XMLHttpRequest'},body});
+      }catch(e){break;}
+      if(res.ok){const d=await res.json();if(d.error)throw new Error(d.error.message);proxyIdx=pi;return d.choices[0].message.content;}
+      if(res.status===401)throw new Error('Groq API key invalid. Get one at console.groq.com');
+      if(res.status===429){const w=attempt===0?8000:20000;toast(`Rate limited — retry in ${w/1000}s`,'⏳');await sleep(w);continue;}
+      break;
+    }
+  }
+  throw new Error('Cannot reach Groq API. Open this HTML file locally in Chrome (not inside Claude.ai).');
+}
+async function callOllama(messages,maxTok=1500){
+  const cfg=CFG.ollama; let res;
+  try{res=await fetch(cfg.url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:cfg.model,messages,stream:false,options:{num_predict:maxTok,temperature:0.4}})});}
+  catch(e){throw new Error('Cannot reach Ollama. Run: ollama serve && ollama pull '+cfg.model);}
+  if(!res.ok){const t=await res.text().catch(()=>res.statusText);throw new Error(`Ollama error ${res.status}: ${t.slice(0,120)}`);}
+  const d=await res.json(); return d.message?.content||d.response||'';
+}
+
+// ── PDF processing ────────────────────────────────────
+function handleFiles(files){
+  for(const f of files){
+    if(!f.name.toLowerCase().endsWith('.pdf')&&f.type!=='application/pdf'){toast('Only PDF files','⚠️');continue;}
+    loadPDF(f);
+  }
+}
+async function loadPDF(file){
+  const id='pdf_'+Date.now()+'_'+Math.random().toString(36).slice(2);
+  const pdf={id,name:file.name,size:fmtSz(file.size),rawSize:file.size,
+    strategy:getStrategy(file.size),pages:0,words:0,chunks:0,keywords:[],
+    summary:'',fullText:'',chunkData:[],ready:false};
+  APP.pdfs.push(pdf); renderPDFList();
+  if(!APP.chatId)newChat(); removeEmpty();
+  const pid='p_'+id;
+  showProg(pid,`📄 ${file.name}`,['Reading PDF…','Extracting text…','Chunking document…','Building keyword index…']);
+  try{
+    const buf=await file.arrayBuffer();
+    const doc=await pdfjsLib.getDocument({
+      data:buf,
+      useSystemFonts:true,
+      verbosity:0,
+      cMapUrl:'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/cmaps/',
+      cMapPacked:true
+    }).promise;
+    pdf.pages=doc.numPages; await animStep(pid,0);
+    const pages=[];
+    for(let i=1;i<=doc.numPages;i++){
+      const pg=await doc.getPage(i);
+      const ct=await pg.getTextContent();
+      pages.push(ct.items.map(it=>it.str).join(' ').replace(/\s+/g,' ').trim());
+    }
+    pdf.fullText=pages.join('\n\n');
+    pdf.words=pdf.fullText.split(/\s+/).filter(Boolean).length;
+    await animStep(pid,1);await sleep(50);
+    pdf.chunkData=chunkText(pdf.fullText,pdf.strategy);
+    pdf.chunks=pdf.chunkData.length; await animStep(pid,2);await sleep(50);
+    pdf.keywords=extractKW(pdf.fullText,12); await animStep(pid,3);
+    removeProg(pid); renderPDFList();
+    APP.pendingPDF=pdf; openModal(pdf);
+  }catch(err){
+    removeProg(pid);APP.pdfs=APP.pdfs.filter(p=>p.id!==id);renderPDFList();
+    addMsg('ai',`❌ Error reading **${file.name}**: ${err.message}`,[]);
+  }
+}
+function chunkText(text,strategy){
+  const{target,overlap}=strategy;
+  const sents=text.match(/[^.!?]+[.!?]+[\s]*/g)||[text];
+  const chunks=[];let buf=[],wc=0;
+  for(const s of sents){
+    const sw=s.trim().split(/\s+/).length;
+    if(wc>=target*1.1&&buf.length>0){
+      chunks.push({text:buf.join(' '),wordCount:wc});
+      const ow=buf.join(' ').split(/\s+/).slice(-overlap).join(' ');
+      buf=ow?[ow]:[]; wc=buf[0]?buf[0].split(/\s+/).length:0;
+    }
+    buf.push(s.trim()); wc+=sw;
+  }
+  if(buf.length>0&&wc>10)chunks.push({text:buf.join(' '),wordCount:wc});
+  return chunks.length>0?chunks:[{text,wordCount:text.split(/\s+/).length}];
+}
+function extractKW(text,n=10){
+  const stop=new Set(['the','a','an','and','or','but','in','on','at','to','for','of','with','by','from','is','was','are','were','be','have','has','do','does','this','that','it','as','not','so','which','who','what','when','all','some','more','most','very','just','also','about','they','their','its','our','can','will','would','could','should','been','had','may','might','these','those','such','even','than','then','there','here','each','both','any','many','same','too','only','into','over','after']);
+  const words=text.toLowerCase().match(/\b[a-z]{4,}\b/g)||[];
+  const freq={};
+  words.forEach(w=>{if(!stop.has(w))freq[w]=(freq[w]||0)+1;});
+  return Object.entries(freq).filter(([,c])=>c>=3).sort((a,b)=>b[1]-a[1]).slice(0,n).map(([w])=>w[0].toUpperCase()+w.slice(1));
+}
+async function genSummary(text,name){
+  try{return await callAI([{role:'user',content:`Summarize this document in 2-3 sentences.\n\nDocument: ${name}\n\n${text}`}],250);}
+  catch(e){return '';}
+}
+
+// ── BM25 Retrieval ─────────────────────────────────────
+function retrieve(query,pdf,topK=5){
+  if(!pdf.chunkData?.length)return[];
+  const qw=new Set((query.toLowerCase().match(/\b[a-z]{3,}\b/g)||[]));
+  const total=pdf.chunkData.length;
+  const scored=pdf.chunkData.map((chunk,i)=>{
+    const text=chunk.text||chunk;
+    const cw=text.toLowerCase().match(/\b[a-z]{3,}\b/g)||[];
+    const freq={};cw.forEach(w=>freq[w]=(freq[w]||0)+1);
+    let score=0;
+    qw.forEach(w=>{if(freq[w])score+=Math.log(1+freq[w]);if(text.toLowerCase().includes(w))score+=0.5;});
+    if(text.toLowerCase().includes(query.slice(0,20).toLowerCase()))score+=3;
+    return{text,i,score,page:Math.max(1,Math.ceil((i/total)*pdf.pages))};
+  });
+  const hasHits=scored.some(s=>s.score>0);
+  return(hasHits?scored.filter(s=>s.score>0):scored).sort((a,b)=>b.score-a.score).slice(0,topK);
+}
+
+// ── Send message ──────────────────────────────────────
+async function send(){
+  const inp=$('chatInp'); const q=inp.value.trim();
+  if(!q||APP.busy)return;
+  inp.value='';inp.style.height='auto';
+  APP.busy=true;$('sendBtn').disabled=true;
+  stopSpeaking(); if(!APP.chatId)newChat();
+  const msgTs=ts();
+  addMsg('user',q,[],msgTs); updateChatName(q);
+  const readyPDFs=APP.pdfs.filter(p=>p.ready);
+  const usePDF=APP.mode!=='web'&&readyPDFs.length>0;
+  const useWeb=APP.mode!=='pdf';
+  const rid='rag_'+Date.now();
+  showProg(rid,'🔍 RAG Pipeline',[
+    ...(usePDF?['Searching PDF index (BM25)…']:[]),
+    ...(useWeb?['Fetching web sources…']:[]),
+    'Ranking & deduplicating…','Building context…',
+    `Generating answer (${APP.model==='groq'?'LLaMA 3.3 70B':'LLaMA 3.2'})…`
+  ],`"${q.slice(0,55)}${q.length>55?'…':''}"`);
+  let si=0,pdfChunks=[],webResults=[];
+  if(usePDF){
+    for(const pdf of readyPDFs){const hits=retrieve(q,pdf,5);hits.forEach(h=>{h.pdfName=pdf.name;});pdfChunks.push(...hits);}
+    pdfChunks=pdfChunks.sort((a,b)=>b.score-a.score).slice(0,5);
+    await animStep(rid,si++);await sleep(80);
+  }
+  if(useWeb){webResults=await webSearch(q);await animStep(rid,si++);await sleep(80);}
+  await animStep(rid,si++);await sleep(60);
+  await animStep(rid,si++);await sleep(60);
+  await animStep(rid,si); removeProg(rid); showTyping();
+  const ctxParts=[];
+  if(usePDF&&readyPDFs.length>0){
+    if(pdfChunks.length>0){
+      ctxParts.push('=== PDF DOCUMENT CONTENT ===\n'+pdfChunks.map((c,i)=>`[PDF ${i+1}: ${c.pdfName}, Page ~${c.page}]\n${c.text.slice(0,800)}`).join('\n\n---\n\n'));
+    }else{
+      ctxParts.push('=== FULL PDF CONTENT ===\n'+readyPDFs.map(p=>`[${p.name}]\n${p.fullText.slice(0,5000)}`).join('\n\n===\n\n'));
+      readyPDFs.forEach(p=>pdfChunks.push({pdfName:p.name,page:1,text:p.fullText.slice(0,200),score:1}));
+    }
+  }
+  if(webResults.length>0)ctxParts.push('=== WEB RESULTS ===\n'+webResults.map((r,i)=>`[WEB ${i+1}: ${r.title} | ${r.source}]\n${r.snippet}`).join('\n\n---\n\n'));
+  if(!ctxParts.length)ctxParts.push('No document uploaded. Answer from general knowledge.');
+  const system=`You are ChatPDF, an expert document AI assistant.
+RULES:
+1. Answer from the document content below — never say "no document provided"
+2. Use **bold** for key terms and important facts
+3. Quote directly from the document when relevant
+4. If not in document: "This is not mentioned in the uploaded document"
+
+${ctxParts.join('\n\n')}`;
+  const chat=APP.chats.find(c=>c.id===APP.chatId);
+  const history=[];
+  if(chat){
+    chat.msgs.slice(-6).forEach(m=>{
+      if(m.role==='user')history.push({role:'user',content:m.text});
+      else history.push({role:'assistant',content:m.text});
+    });
+    if(history.length&&history[history.length-1].role==='user')history.pop();
+  }
+  let answer,sources;
+  try{
+    answer=await callAI([{role:'system',content:system},...history,{role:'user',content:q}],1800);
+    sources=[
+      ...pdfChunks.slice(0,3).map((c,i)=>({type:'pdf',num:i+1,title:`📄 ${c.pdfName}`,snippet:c.text.slice(0,130).trim()+'…',meta:`Page ~${c.page}`})),
+      ...webResults.slice(0,3).map((r,i)=>({type:'web',num:pdfChunks.slice(0,3).length+i+1,title:`🌐 ${r.title}`,snippet:r.snippet.slice(0,130)+'…',meta:r.source+(r.url?` · ${r.url.replace(/https?:\/\//,'').slice(0,40)}`:'')}))
+    ];
+  }catch(err){
+    removeTyping();
+    const errMsg=`⚠️ **Error:** ${err.message}`;
+    addMsg('ai',errMsg,[]);
+    if(chat){chat.msgs.push({role:'ai',text:errMsg,sources:[],ts:ts()});saveChats();}
+    APP.busy=false;$('sendBtn').disabled=false;return;
+  }
+  removeTyping();
+  const aiTs=ts(); addMsg('ai',answer,sources,aiTs);
+  if(chat){chat.msgs.push({role:'ai',text:answer,sources,ts:aiTs});saveChats();}
+  APP.busy=false;$('sendBtn').disabled=false;
+}
+
+// ── Message rendering ─────────────────────────────────
+function addMsg(role,text,sources=[],time=ts()){
+  const chat=APP.chats.find(c=>c.id===APP.chatId);
+  if(chat&&role==='user'){chat.msgs.push({role,text,sources:[],ts:time});saveChats();}
+  removeEmpty();
+  const wrap=$('msgs'),d=document.createElement('div');
+  d.className='msg'+(role==='user'?' user':'');
+  const avCls=role==='user'?'av-user':(APP.model==='groq'?'av-groq':'av-ollama');
+  const avLbl=role==='user'?'U':(APP.model==='groq'?'⚡':'🦙');
+  let srcInline='';
+  if(sources?.length){
+    const pc=sources.filter(s=>s.type==='pdf').length,wc=sources.filter(s=>s.type==='web').length;
+    srcInline='<div class="src-inline">'+(pc>0?`<span class="sbadge sb-p">📄 ${pc} PDF</span>`:'')+( wc>0?`<span class="sbadge sb-w">🌐 ${wc} web</span>`:'')+' </div>';
+  }
+  let ttsBtn='';
+  if(role==='ai'){
+    const tid='tts_'+Date.now()+'_'+Math.random().toString(36).slice(2);
+    ttsBtn=`<button class="tts-btn" id="${tid}" onclick="speakMsgBtn(this,this.getAttribute('data-text'))" title="Listen" data-text="">
+      <span class="tts-ico">🔊</span>
+      <div class="tts-bars"><div class="tts-bar"></div><div class="tts-bar"></div><div class="tts-bar"></div></div>
+      <span class="tts-lbl">Listen</span>
+    </button>`;
+  }
+  let srcCards='';
+  if(sources?.length){
+    srcCards='<div class="src-cards">'+sources.map(s=>`
+      <div class="src-card">
+        <div class="src-num ${s.type==='pdf'?'sn-p':'sn-w'}">${s.num}</div>
+        <div class="src-info">
+          <div class="src-title">${esc(s.title)}</div>
+          <div class="src-snip">${esc(s.snippet)}</div>
+          <div class="src-meta">${esc(s.meta)}</div>
+        </div>
+      </div>`).join('')+'</div>';
+  }
+  const ml=APP.model==='groq'?'⚡ LLaMA 3.3 70B':'🦙 LLaMA 3.2';
+  const pB=sources.filter(s=>s.type==='pdf').length>0?`<span class="mf-tag" style="color:var(--ink3)">${sources.filter(s=>s.type==='pdf').length} PDF</span>`:'';
+  const wB=sources.filter(s=>s.type==='web').length>0?`<span class="mf-tag" style="color:var(--teal)">${sources.filter(s=>s.type==='web').length} Web</span>`:'';
+  d.innerHTML=`<div class="av ${avCls}">${avLbl}</div>
+    <div class="msg-body">
+      <div class="bub ${role==='user'?'user':'ai'}">${fmtMsg(text)}${srcInline}</div>
+      ${ttsBtn}${srcCards}
+      <div class="msg-foot">${time}<span class="mf-tag">${role==='user'?'You':ml}</span>${pB}${wB}</div>
+    </div>`;
+  wrap.appendChild(d); wrap.scrollTop=99999;
+  if(role==='ai'){const btn=d.querySelector('.tts-btn');if(btn)btn.setAttribute('data-text',text);}
+}
+
+// Restore messages without re-saving
+function addMsgDirect(role,text,sources,time){
+  removeEmpty();
+  const wrap=$('msgs'),d=document.createElement('div');
+  d.className='msg'+(role==='user'?' user':'');
+  const avCls=role==='user'?'av-user':(APP.model==='groq'?'av-groq':'av-ollama');
+  const avLbl=role==='user'?'U':(APP.model==='groq'?'⚡':'🦙');
+  let srcInline='';
+  if(sources?.length){
+    const pc=sources.filter(s=>s.type==='pdf').length,wc=sources.filter(s=>s.type==='web').length;
+    srcInline='<div class="src-inline">'+(pc>0?`<span class="sbadge sb-p">📄 ${pc} PDF</span>`:'')+(wc>0?`<span class="sbadge sb-w">🌐 ${wc} web</span>`:'')+' </div>';
+  }
+  let ttsBtn='';
+  if(role==='ai'){
+    const tid='tts_'+Date.now()+'_'+Math.random().toString(36).slice(2);
+    ttsBtn=`<button class="tts-btn" id="${tid}" onclick="speakMsgBtn(this,this.getAttribute('data-text'))" title="Listen" data-text="">
+      <span class="tts-ico">🔊</span>
+      <div class="tts-bars"><div class="tts-bar"></div><div class="tts-bar"></div><div class="tts-bar"></div></div>
+      <span class="tts-lbl">Listen</span>
+    </button>`;
+  }
+  const ml=APP.model==='groq'?'⚡ LLaMA 3.3 70B':'🦙 LLaMA 3.2';
+  d.innerHTML=`<div class="av ${avCls}">${avLbl}</div>
+    <div class="msg-body">
+      <div class="bub ${role==='user'?'user':'ai'}">${fmtMsg(text)}${srcInline}</div>
+      ${ttsBtn}
+      <div class="msg-foot">${time||ts()}<span class="mf-tag">${role==='user'?'You':ml}</span></div>
+    </div>`;
+  wrap.appendChild(d); wrap.scrollTop=99999;
+  if(role==='ai'){const btn=d.querySelector('.tts-btn');if(btn)btn.setAttribute('data-text',text);}
+}
+
+function showTyping(){
+  removeEmpty();
+  const d=document.createElement('div'); d.className='msg'; d.id='typer';
+  const avCls=APP.model==='groq'?'av-groq':'av-ollama';
+  const avLbl=APP.model==='groq'?'⚡':'🦙';
+  d.innerHTML=`<div class="av ${avCls}">${avLbl}</div><div class="msg-body"><div class="bub ai"><div class="typing"><div class="ty-d"></div><div class="ty-d"></div><div class="ty-d"></div></div></div></div>`;
+  $('msgs').appendChild(d); $('msgs').scrollTop=99999;
+}
+function removeTyping(){const t=$('typer');if(t)t.remove();}
+function removeEmpty(){const e=$('emptyState');if(e)e.remove();}
+
+// ── RAG progress ──────────────────────────────────────
+function showProg(id,title,steps,hint=''){
+  removeEmpty();
+  const msgs=$('msgs'),d=document.createElement('div');
+  d.className='msg'; d.id=id;
+  const avCls=APP.model==='groq'?'av-groq':'av-ollama';
+  const avLbl=APP.model==='groq'?'⚡':'🦙';
+  const st=steps.map((s,i)=>`<div class="rag-step" id="${id}_s${i}"><div class="rs"></div><span>${esc(s)}</span></div>`).join('');
+  const h=hint?`<div class="rag-hint">${esc(hint)}</div>`:'';
+  d.innerHTML=`<div class="av ${avCls}">${avLbl}</div>
+    <div class="msg-body"><div class="bub ai">
+      <div class="rag-box"><div class="rag-bar"></div><div class="rag-title">${esc(title)}</div>${st}${h}</div>
+    </div></div>`;
+  msgs.appendChild(d); msgs.scrollTop=99999;
+}
+async function animStep(id,i){
+  if(i>0){const p=$(`${id}_s${i-1}`);if(p){p.classList.remove('cur');p.classList.add('done');}}
+  const c=$(`${id}_s${i}`); if(c)c.classList.add('cur'); $('msgs').scrollTop=99999;
+}
+function removeProg(id){const el=$(id);if(el)el.remove();}
+
+// ── Chat management ───────────────────────────────────
+function newChat(){
+  const id='c_'+Date.now();
+  APP.chats.unshift({id,name:'New Conversation',msgs:[],time:ts(),model:APP.model});
+  APP.chatId=id; saveChats(); renderChatList();
+  $('msgs').innerHTML=`<div class="es-wrap" id="emptyState"><div class="es">
+    <span class="es-glyph">🔮</span>
+    <div class="es-title">New Conversation</div>
+    <div class="es-sub">Upload a PDF or ask anything. Conversation auto-saved.</div>
+    <div class="es-tags">
+      <span class="es-tag et1">📄 PDF RAG</span><span class="es-tag et2">🌐 Web</span>
+      <span class="es-tag et3">🎤 Voice</span><span class="es-tag et5">💾 Saved</span>
+    </div>
+  </div></div>`;
+}
+function loadChat(id){
+  APP.chatId=id; lsSet(LS.ACTIVE,id); renderChatList();
+  const chat=APP.chats.find(c=>c.id===id);
+  $('msgs').innerHTML='';
+  if(!chat||!chat.msgs.length){
+    $('msgs').innerHTML=`<div class="es-wrap" id="emptyState"><div class="es">
+      <span class="es-glyph">💬</span>
+      <div class="es-title">${esc(chat?.name||'Conversation')}</div>
+      <div class="es-sub">This conversation is empty. Ask your first question.</div>
+    </div></div>`; return;
+  }
+  if(chat.model)APP.model=chat.model; updateModelUI();
+  chat.msgs.forEach(m=>addMsgDirect(m.role,m.text,m.sources||[],m.ts||''));
+}
+function deleteChat(id,e){
+  e.stopPropagation(); APP.chats=APP.chats.filter(c=>c.id!==id);
+  if(APP.chatId===id){APP.chatId=null;newChat();} saveChats(); renderChatList();
+}
+function renameChat(id,e){
+  e.stopPropagation();
+  const c=APP.chats.find(x=>x.id===id); if(!c)return;
+  const n=prompt('Rename conversation:',c.name);
+  if(n&&n.trim()){c.name=n.trim();saveChats();renderChatList();}
+}
+function clearAllChats(){
+  APP.chats=[];APP.chatId=null;saveChats();newChat();renderChatList();
+  toast('All conversations cleared','🗑️');
+}
+function updateChatName(q){
+  const c=APP.chats.find(x=>x.id===APP.chatId);
+  if(c&&c.name==='New Conversation'){c.name=q.slice(0,36)+(q.length>36?'…':'');c.model=APP.model;saveChats();renderChatList();}
+}
+function renderChatList(){
+  const el=$('chatList'); const n=APP.chats.length;
+  $('chatCnt').textContent=n?`(${n})`:'';
+  $('histSaved').style.display=n>0?'flex':'none';
+  if(!n){el.innerHTML='<div class="empty-list">No conversations yet</div>';return;}
+  el.innerHTML=APP.chats.map(c=>{
+    const mc=c.msgs?.length||0;
+    return `<div class="chat-row ${c.id===APP.chatId?'active':''}" onclick="loadChat('${c.id}')">
+      <div class="ci-body">
+        <div class="ci-name">${esc(c.name)}</div>
+        <div class="ci-meta">${c.time}${mc>0?`<span class="ci-tag">${mc} msg${mc>1?'s':''}</span>`:''}</div>
+      </div>
+      <button class="edit-btn" onclick="renameChat('${c.id}',event)" title="Rename">✎</button>
+      <button class="del-btn" onclick="deleteChat('${c.id}',event)" title="Delete">✕</button>
+    </div>`;
+  }).join('');
+}
+
+// ── PDF list ──────────────────────────────────────────
+function renderPDFList(){
+  const el=$('pdfList'); const n=APP.pdfs.length;
+  $('pdfCnt').textContent=n?`(${n})`:'';
+  if(!n){el.innerHTML='<div class="empty-list">No PDFs uploaded yet</div>';return;}
+  el.innerHTML=APP.pdfs.map(p=>`
+    <div class="pdf-row ${p.ready?'active':''}" onclick="selectPDF('${p.id}')">
+      <div class="pdf-thumb">${p.ready?'PDF':'<div class="spin"></div>'}</div>
+      <div class="pdf-info">
+        <div class="pdf-name" title="${esc(p.name)}">${esc(p.name)}</div>
+        <div class="pdf-meta">${p.ready?`${p.pages}p · ${p.size} · ${p.chunks}ch`:'Processing…'}</div>
+      </div>
+      <button class="del-btn" onclick="delPDF('${p.id}',event)">✕</button>
+    </div>`).join('');
+}
+function selectPDF(id){
+  const p=APP.pdfs.find(x=>x.id===id); if(!p)return;
+  $('cTitle').textContent=p.name;
+  $('cSub').textContent=`${p.pages} pages · ${p.words.toLocaleString()} words · ${p.chunks} chunks · ${p.strategy.label}`;
+}
+function delPDF(id,e){e.stopPropagation();APP.pdfs=APP.pdfs.filter(p=>p.id!==id);renderPDFList();renderAnalytics();}
+function clearPDFs(){APP.pdfs=[];renderPDFList();renderAnalytics();toast('Documents cleared','🗑️');}
+
+// ── Model modal ───────────────────────────────────────
+function openModal(pdfObj){
+  if(pdfObj)APP.pendingPDF=pdfObj;
+  APP.pendingModel=APP.model; pickModel(APP.model);
+  $('modal').classList.add('show');
+}
+function pickModel(m){
+  APP.pendingModel=m;
+  ['groq','ollama'].forEach(x=>{$(`opt-${x}`).classList.toggle('sel',x===m);$(`chk-${x}`).textContent=x===m?'✓':'';});
+  const gc=$('groqCfg'); if(gc)gc.style.display=m==='groq'?'':'none';
+  const oc=$('ollamaCfg'); if(oc)oc.style.display=m==='ollama'?'':'none';
+  $('modalCTA').textContent=m==='groq'?'Start Chatting with LLaMA 3.3 70B ⚡':'Start Chatting with LLaMA 3.2 🦙';
+}
+function confirmModel(){
+  if(APP.pendingModel==='groq'){
+    const k=$('groqKey')?.value.trim();
+    if(k&&k.startsWith('gsk_')&&k.length>20){CFG.groq.key=k;lsSet(LS.KEY,k);}
+  }
+  if(APP.pendingModel==='ollama'){
+    const m=$('ollamaModel')?.value.trim(),u=$('ollamaURL')?.value.trim();
+    if(m)CFG.ollama.model=m; if(u)CFG.ollama.url=u;
+  }
+  APP.model=APP.pendingModel; lsSet(LS.MODEL,APP.model); updateModelUI();
+  $('modal').classList.remove('show');
+  if(APP.pendingPDF){const pdf=APP.pendingPDF;APP.pendingPDF=null;finishPDF(pdf);}
+}
+async function finishPDF(pdf){
+  const pid2='p2_'+pdf.id;
+  const ml=APP.model==='groq'?'LLaMA 3.3 70B':'LLaMA 3.2';
+  showProg(pid2,`🤖 ${pdf.name}`,[`Generating summary (${ml})…`,'Ready!']);
+  await animStep(pid2,0);
+  pdf.summary=await genSummary(pdf.fullText.slice(0,3000),pdf.name);
+  await animStep(pid2,1); pdf.ready=true;
+  removeProg(pid2); renderPDFList(); renderAnalytics();
+  const welcome=`✅ **${pdf.name}** is ready!\n\n`+
+    `• **${pdf.pages} pages** · **${pdf.words.toLocaleString()} words** · **${pdf.chunks} chunks**\n`+
+    `• Strategy: **${pdf.strategy.label}** (${pdf.strategy.desc}, ${pdf.strategy.overlap}w overlap)\n`+
+    `• Model: **${ml}**\n`+
+    `• Keywords: ${pdf.keywords.slice(0,5).join(', ')}\n\n`+
+    `What would you like to know about this document?`;
+  addMsg('ai',welcome,[]);
+  const chat=APP.chats.find(c=>c.id===APP.chatId);
+  if(chat){chat.msgs.push({role:'ai',text:welcome,sources:[],ts:ts()});chat.name=pdf.name.replace('.pdf','');saveChats();renderChatList();}
+  toast(`${pdf.name} ready — ${ml}`,'✅');
+}
+function updateModelUI(){
+  const isGroq=APP.model==='groq';
+  const pill=$('modelPill');
+  pill.className='model-pill '+(isGroq?'mpill-groq':'mpill-ollama');
+  $('modelLabel').textContent=isGroq?'⚡ LLaMA 3.3 70B':'🦙 LLaMA 3.2';
+}
+function validateKey(v){
+  const h=$('keyHint'); if(!h)return;
+  if(!v.trim()){h.style.color='var(--t3)';h.textContent='Using default key.';}
+  else if(!v.startsWith('gsk_')){h.style.color='var(--amber)';h.textContent='⚠️ Groq keys start with gsk_';}
+  else if(v.length<20){h.style.color='var(--amber)';h.textContent='Key looks incomplete.';}
+  else{h.style.color='var(--mint)';h.textContent='✓ Valid — will apply on confirm.';}
+}
+function toggleKeyVis(){const i=$('groqKey');if(!i)return;i.type=i.type==='password'?'text':'password';}
+$('modal').addEventListener('click',e=>{if(e.target===$('modal'))$('modal').classList.remove('show');});
+
+// ── Analytics ─────────────────────────────────────────
+function renderAnalytics(){
+  const el=$('analyticsContent'),ready=APP.pdfs.filter(p=>p.ready);
+  if(!ready.length){el.innerHTML=`<div class="es-wrap"><div class="es"><span class="es-glyph">📊</span><div class="es-title">No Documents</div><div class="es-sub">Upload PDFs to see analytics.</div></div></div>`;return;}
+  const tP=ready.reduce((a,p)=>a+p.pages,0),tW=ready.reduce((a,p)=>a+p.words,0),tC=ready.reduce((a,p)=>a+p.chunks,0),tS=APP.chats.length;
+  const allKW=[...new Set(ready.flatMap(p=>p.keywords))].slice(0,16),p0=ready[0];
+  const mc=APP.model==='groq'?'var(--ink3)':'var(--amber)';
+  el.innerHTML=`
+    <div class="a-card">
+      <div class="a-hd">Document Statistics</div>
+      <div class="stats-g">
+        <div class="stat"><div class="stat-l">Pages</div><div class="stat-v">${tP.toLocaleString()}</div><div class="stat-s">${ready.length} doc${ready.length>1?'s':''}</div></div>
+        <div class="stat"><div class="stat-l">Words</div><div class="stat-v">${(tW/1000).toFixed(1)}K</div><div class="stat-s">extracted</div></div>
+        <div class="stat"><div class="stat-l">Chunks</div><div class="stat-v">${tC}</div><div class="stat-s">BM25 indexed</div></div>
+        <div class="stat"><div class="stat-l">Sessions</div><div class="stat-v" style="color:var(--mint)">${tS}</div><div class="stat-s">auto-saved</div></div>
+      </div>
+    </div>
+    ${allKW.length?`<div class="a-card"><div class="a-hd">Keyword Cloud</div><div class="kw-cloud">${allKW.map(k=>`<span class="kw">${esc(k)}</span>`).join('')}</div></div>`:''}
+    <div class="a-card">
+      <div class="a-hd">Chunk Distribution</div>
+      ${ready.map(p=>`<div class="bar-row"><div class="bar-lbl" title="${esc(p.name)}">${esc(p.name.slice(0,14))}${p.name.length>14?'…':''}</div><div class="bar-track"><div class="bar-fill" style="width:${tC>0?Math.round(p.chunks/tC*100):0}%"></div></div><div class="bar-num">${p.chunks}</div></div>`).join('')}
+    </div>
+    ${p0.summary?`<div class="a-card"><div class="a-hd">AI Summary</div><div style="font-size:11px;font-weight:600;color:var(--t1);margin-bottom:7px;padding-bottom:7px;border-bottom:1px solid var(--b1)">${esc(p0.name)}</div><div style="font-size:12px;color:var(--t2);line-height:1.8">${esc(p0.summary)}</div></div>`:''}
+    <div class="a-card">
+      <div class="a-hd">System Configuration</div>
+      <div class="cfg">
+        <span class="ck">pdf_parser      </span><span class="cv">PDF.js 3.11 (browser-native)</span><br>
+        <span class="ck">chunking        </span><span class="cr">Adaptive Semantic + BM25</span><br>
+        <span class="ck">chunk_strategy  </span><span class="cn">${esc(p0.strategy.label)} — ${esc(p0.strategy.desc)}</span><br>
+        <span class="ck">retrieval       </span><span class="cv">BM25 keyword scoring</span><br>
+        <span class="ck">web_search      </span><span class="cv">DuckDuckGo + Wikipedia</span><br>
+        <span class="ck">ai_model        </span><span style="color:${mc}">${esc(APP.model==='groq'?'llama-3.3-70b-versatile (Groq)':'llama3.2 (Ollama)')}</span><br>
+        <span class="ck">voice_input     </span><span class="cv">Web Speech API (Chrome)</span><br>
+        <span class="ck">tts_output      </span><span class="cv">SpeechSynthesis (click Listen)</span><br>
+        <span class="ck">chat_history    </span><span style="color:var(--mint)">localStorage — persistent ✓</span><br>
+        <span class="ck">total_cost      </span><span style="color:var(--mint);font-weight:700">$0.00 — free</span>
+      </div>
+    </div>`;
+}
+
+// ── UI ────────────────────────────────────────────────
+function setMode(m){
+  APP.mode=m; lsSet(LS.MODE,m);
+  ['all','pdf','web'].forEach(x=>$(`m-${x}`).classList.toggle('on',x===m));
+}
+function showTab(name){
+  ['chat','analytics'].forEach(t=>{$(`panel-${t}`).style.display='none';$(`tab-${t}`).classList.remove('on');});
+  $(`panel-${name}`).style.display='flex';$(`tab-${name}`).classList.add('on');
+  if(name==='analytics')renderAnalytics();
+}
+function useChip(el){$('chatInp').value=el.textContent.replace(/^[^\s]+\s/,'');$('chatInp').focus();}
+
+// ── Init ──────────────────────────────────────────────
+initTTS(); initVoice(); updateModelUI(); setMode(APP.mode);
+$('ttsBtn').textContent=APP.ttsEnabled?'🔊':'🔇';
+$('ttsBtn').classList.toggle('on',APP.ttsEnabled);
+document.documentElement.setAttribute('data-theme',APP.theme);
+
+if(APP.chatId&&APP.chats.find(c=>c.id===APP.chatId)){loadChat(APP.chatId);}
+else if(APP.chats.length>0){loadChat(APP.chats[0].id);}
+else{newChat();}
+renderChatList();
+
+setTimeout(()=>{
+  const n=APP.chats.reduce((a,c)=>a+(c.msgs?.length||0),0);
+  if(n>0)toast(`Restored ${APP.chats.length} conversation${APP.chats.length>1?'s':''} (${n} messages)`,'💾');
+  else toast('ChatPDF ready · Upload a PDF to begin · History auto-saved','✅');
+},700);
+</script>
+</body>
+</html>
